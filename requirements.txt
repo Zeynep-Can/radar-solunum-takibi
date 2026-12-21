@@ -1,0 +1,10 @@
+acconeer-exptool[app]>=8.0   # Pi'de PySide6 kurulmazsa: acconeer-exptool[algo]
+numpy
+scipy
+pandas
+h5py
+scikit-learn
+joblib
+dash>=2.14
+plotly
+pytest

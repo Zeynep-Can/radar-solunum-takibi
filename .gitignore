@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+
+# Ham kayıtlar (Google Drive'da paylaşılır)
+data/raw/*
+!data/raw/.gitkeep
+data/polar/
+*.h5
+*.npz
+data/features.csv
+
+# Acconeer SDK / firmware (lisans gereği dağıtılmaz)
+*.bin
+*.hex
+sdk/
+acconeer_*.zip
+
+# Modeller ve çıktılar
+models/*
+!models/.gitkeep
+results/*
+!results/.gitkeep
+
+# Editör / işletim sistemi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
