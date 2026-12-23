@@ -20,7 +20,9 @@ Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, �
 - [ ] Aynı testler Pi'de geçti
 
 ## 2. Sensör ayarlarını dondurma
-- [ ] `check_connection --compare` (16 / 8 sweep): delayed = 0, kare hızı ±%5 — sonuç tablosu
+- [x] `check_connection --compare` laptopta (23 Ara): 16 sweep → 600 kare, 19.9 Hz, port %77; 8 sweep → 600 kare, 20.0 Hz, port %38; ikisinde sat/gecikme/kalib = 0. Sunucu: `max_baudrate` 2 000 000, `ticks_per_second` 1000
+- [x] Karar: 16 sweep (Pi'de de gecikme 0 olursa kalır, olmazsa 8)
+- [ ] Pi'de `check_connection --compare`
 - [ ] HWAAS ve aralık (0.30–1.50 m) gerçek düzenekte doğrulandı, `data_saturated` = 0
 - [ ] `RadarSettings` son hâli kaydedildi
 

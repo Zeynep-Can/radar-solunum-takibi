@@ -58,7 +58,7 @@ Referans: Polar H10 ivme verisi, telefonda Polar Sensor Logger ile kaydedilir. R
 ## Doğrulanmamış değerler
 | Değer | Yer | Durum |
 |---|---|---|
-| `sweeps_per_frame = 16` (seri port bütçesi %77) | `RadarSettings` | Laptopta 30 sn delayed = 0 (23 Ara). 16/8 karşılaştırması ve Pi ölçümü bekliyor |
+| `sweeps_per_frame = 16` (seri port bütçesi %77) | `RadarSettings` | Laptopta 16 ve 8 sweep'te gecikme 0 (23 Ara). Karar: 16, Pi ölçümü bekliyor |
 | `hwaas = 16`, 20 Hz'e sığması | `RadarSettings` | Laptopta doğrulandı: kare hızı 20 Hz ±%5 (23 Ara). Pi'de ölçülecek |
 | `human_intra_ratio = 1.05` | `SegmentSettings` | Simülasyonla seçildi. Gerçek veriyle yeniden belirlenecek |
 | `min_peak_to_noise = 2.0`, `max_second_peak_ratio = 0.3` | `BreathingSettings` | Literatürde kaynağı bulunamadı |
