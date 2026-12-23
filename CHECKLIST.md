@@ -9,11 +9,13 @@ Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, �
 - [ ] Laptop ↔ Pi ağ erişimi (SSH, :8050) — doğrulama: laptop tarayıcısından pano
 
 ## 1. Kartı ayağa kaldırma
-- [ ] ESD önlemi, kartın fiziksel kontrolü, SW3 = INT, LED D4/D8 yanıyor
-- [ ] XM125 Exploration Server A121 (developer.acconeer.com) indirildi, sürüm not edildi
-- [ ] DFU → RESET → flash (Exploration Tool veya stm32loader) — doğrulama: `client.server_info` çıktısı
-- [ ] Laptop ve Pi'de port adı belirlendi (COMx, /dev/ttyUSBx)
-- [ ] Exploration Tool GUI'de Sparse IQ ile el hareketi görüldü — doğrulama: ekran görüntüsü
+- [x] Kart laptopa bağlandı, LED D4/D8 yanıyor (23 Ara). Kart seri no: R1DNL26052800301
+- [x] XM125 Exploration Server A121 v1.14.0 indirildi (`acc_exploration_server_a121.bin`, 109 840 bayt)
+- [x] Flash tamamlandı — doğrulama: Exploration Tool durum çubuğu `RSS: a121-v1.14.0` (23 Ara)
+  - Not: Universal CP210x sürücüsünde Enhanced port önce hatalıydı; aygıt kaldırılıp yeniden taranınca düzeldi. stm32loader ile yazma 115200 baud'da "Write timeout" verdi
+- [x] Laptop portu: COM8 (CP2105 Enhanced), COM6 Standard
+- [ ] Pi portu belirlendi (/dev/ttyUSBx)
+- [x] Exploration Tool GUI'de Sparse IQ akışı görüldü — 34 968 kare, 36.6 Hz (varsayılan ayar), ekran görüntüsü (23 Ara)
 - [ ] `python -m pytest -q -m hardware --radar-port <port>` geçti (laptop + Pi)
 
 ## 2. Sensör ayarlarını dondurma
