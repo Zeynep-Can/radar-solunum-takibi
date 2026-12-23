@@ -1,23 +1,3 @@
-"""Solunum hızı (L4e) — K9, K10. Her `update_s` (10 sn) saniyede bir, son `window_s` (20 sn) üzerinden.
-
-Girdi : mean_sweeps (N, D) karmaşık — tampondaki son 20 sn'nin sweep ortalamaları
-        segment (k,)              — göğüs hücreleri (segment.py)
-Çıktı : BreathingEstimate (nefes/dk, kullanılan hücreler, ağırlıklar, birleşik yer değiştirme)
-
-Her hücre için:
-  1. Statik bileşeni çıkar (z − ortalama z)       → faz merkezi orijine taşınır, unwrap kararlı olur
-  2. Faz → unwrap → yer değiştirme d = φ·λ/(4π) [mm]
-  3. Doğrusal eğilimi çıkar, bant geçiren 0.1–0.6 Hz (Butterworth, sıfır fazlı)
-  4. PSD (Welch) → solunum bandındaki tepe
-  5. Kalite kontrolü (K8 ikinci aşama): tepe/gürültü ≥ min_peak_to_noise ve ikinci tepe ≤ oran × tepe
-Birleştirme:
-  weighted : geçerli hücrelerin yer değiştirmeleri, solunum bandı PSD gücüyle ağırlıklı toplanır
-             (faz değil, yer değiştirme toplanır → sinyaller birbirini söndürmez)
-  best     : en güçlü tek hücre (ablasyon için)
-Son olarak birleşik sinyalin PSD tepesi + parabolik interpolasyon → nefes/dk.
-
-Hesap yükü: 3 hücre × 400 örnek, 10 sn'de bir → Pi'de birkaç ms.
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -47,7 +27,6 @@ def psd(x: np.ndarray, fs: float):
 
 
 def peak_in_band(f: np.ndarray, p: np.ndarray, band: tuple):
-    """Banttaki tepe frekansı (parabolik interpolasyonlu), tepe/gürültü ve ikinci tepe oranı."""
     m = (f >= band[0]) & (f <= band[1])
     fb, pb = f[m], p[m]
     k = int(np.argmax(pb))
@@ -68,9 +47,9 @@ def peak_in_band(f: np.ndarray, p: np.ndarray, band: tuple):
 @dataclass
 class BreathingEstimate:
     bpm: float | None
-    cells: np.ndarray              # kullanılan (geçerli) hücreler
+    cells: np.ndarray
     weights: np.ndarray
-    displacement_mm: np.ndarray    # birleşik, filtreli yer değiştirme
+    displacement_mm: np.ndarray
     peak_to_noise: float
     valid: bool
 
@@ -98,7 +77,6 @@ def estimate(mean_sweeps: np.ndarray, segment: np.ndarray, fs: float,
     else:
         w = np.where(ok, power, 0.0)
         w = w / w.sum()
-    # hücreler arası işaret farkını düzelt (aynı göğüs hareketi zıt fazlı görünebilir)
     ref = disp[int(np.argmax(w))]
     signs = np.sign(np.sum(disp * ref, axis=1))
     signs[signs == 0] = 1

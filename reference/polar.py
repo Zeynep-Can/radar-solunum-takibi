@@ -1,14 +1,3 @@
-"""Polar H10 referansı (K6, K16) — telefondaki Polar Sensor Logger uygulamasının ACC (ivme) dosyası.
-
-Beklenen dosya: noktalı virgül ayraçlı CSV, sütunlar yaklaşık
-    Phone timestamp ; sensor timestamp [ns] ; X [mg] ; Y [mg] ; Z [mg]
-NOT: Sütun adları uygulama sürümüne göre değişebilir. Ayrıştırıcı esnek yazıldı, ama ilk gerçek
-dosya geldiğinde kontrol edilmeli (Sude).
-
-ACC → solunum:
-  1. 3 eksen → ana bileşen (PCA): nefesle en çok değişen eksen kombinasyonu
-  2. Radarla AYNI bant geçiren (0.1–0.6 Hz) ve AYNI PSD tepe yöntemi → referans nefes/dk
-"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -23,25 +12,29 @@ from processing import breathing as br
 
 
 def _to_unix(col: pd.Series) -> np.ndarray:
-    """Sayısal (ns/ms/s) veya metin zaman damgası → unix saniye.
-    Saat dilimi yazmayan metinler telefonun yerel saati kabul edilir (bu bilgisayarın saat dilimi)."""
     if pd.api.types.is_numeric_dtype(col):
         v = col.to_numpy(float)
         return v / 1e9 if v.max() > 1e15 else v / 1e3 if v.max() > 1e12 else v
     ts = pd.to_datetime(col.astype(str), format="ISO8601")
     if ts.dt.tz is None:
         ts = ts.dt.tz_localize(datetime.now().astimezone().tzinfo)
-    return ts.astype("int64").to_numpy() / 1e9
+    return ts.dt.as_unit("ns").astype("int64").to_numpy() / 1e9
+
+
+def _find_column(names: dict, matches) -> str:
+    found = next((original for lowered, original in names.items() if matches(lowered)), None)
+    if found is None:
+        raise ValueError(f"Polar ACC dosyasında beklenen sütun yok; sütunlar: {list(names.values())}")
+    return found
 
 
 def load_acc(path: str | Path):
-    """→ (t_unix[N], acc[N,3] mg, fs)"""
     df = pd.read_csv(path, sep=None, engine="python")
-    cols = {c.lower(): c for c in df.columns}
-    pick = lambda key: next(cols[c] for c in cols if c.strip().startswith(key))  # noqa: E731
-    tcol = next((cols[c] for c in cols if "phone" in c and "time" in c), df.columns[0])
-    t = _to_unix(df[tcol])
-    acc = df[[pick("x"), pick("y"), pick("z")]].to_numpy(float)
+    names = {column.lower().strip(): column for column in df.columns}
+    wall_clock_column = _find_column(names, lambda name: "time" in name and "sensor" not in name)
+    axis_columns = [_find_column(names, lambda name, axis=axis: name.startswith(axis)) for axis in "xyz"]
+    t = _to_unix(df[wall_clock_column])
+    acc = df[axis_columns].to_numpy(float)
     fs = 1.0 / np.median(np.diff(t))
     return t, acc, fs
 

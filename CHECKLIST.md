@@ -1,0 +1,65 @@
+# CHECKLIST
+
+Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, ölçüm veya okunmuş kaynak.
+
+## 0. Ortam
+- [x] Laptopta Python 3.12 + venv + `pip install -r requirements.txt` — `pytest`: 3 geçti, 7 atlandı
+- [ ] Pi 5'te işletim sistemi, SSH, Python, venv — doğrulama: Pi'de `python -m pytest -q`
+- [ ] Laptop ↔ Pi ağ erişimi (SSH, :8050) — doğrulama: laptop tarayıcısından pano
+
+## 1. Kartı ayağa kaldırma
+- [ ] ESD önlemi, kartın fiziksel kontrolü, SW3 = INT, LED D4/D8 yanıyor
+- [ ] XM125 Exploration Server A121 (developer.acconeer.com) indirildi, sürüm not edildi
+- [ ] DFU → RESET → flash (Exploration Tool veya stm32loader) — doğrulama: `client.server_info` çıktısı
+- [ ] Laptop ve Pi'de port adı belirlendi (COMx, /dev/ttyUSBx)
+- [ ] Exploration Tool GUI'de Sparse IQ ile el hareketi görüldü — doğrulama: ekran görüntüsü
+- [ ] `python -m pytest -q -m hardware --radar-port <port>` geçti (laptop + Pi)
+
+## 2. Sensör ayarlarını dondurma
+- [ ] `check_connection --compare` (16 / 8 sweep): delayed = 0, kare hızı ±%5 — sonuç tablosu
+- [ ] HWAAS ve aralık (0.30–1.50 m) gerçek düzenekte doğrulandı, `data_saturated` = 0
+- [ ] `RadarSettings` son hâli kaydedildi
+
+## 3. Ölçüm düzeneği
+- [ ] Tripod, radar yüksekliği ve açısı (göğse doğru) sabitlendi, fotoğraf + şerit metre ölçüsü
+- [ ] Oda: boş oda kaydında hareketli nesne var mı (vantilatör, perde) belirlendi
+- [ ] Gerçek kayıtta göğüs mesafesi şerit metre ölçüsüyle karşılaştırıldı (segment doğrulaması)
+
+## 4. Referans
+- [ ] Polar H10 temin edildi (laboratuvar)
+- [ ] Polar Sensor Logger ayarı (ACC hızı) belirlendi; ilk dosyayla `reference/polar.py` doğrulandı
+- [ ] 3 vuruş senkronu gerçek kayıtta doğrulandı (ofset ve tekrarlanabilirlik)
+- [ ] H10 ivme ölçerinden çıkan solunumun metronom kayıtlarıyla kontrolü
+
+## 5. Etik
+- [ ] Onam formu danışmana sunuldu; etik kurul gerekip gerekmediği öğrenildi
+
+## 6. Pilot kayıtlar (ekip)
+- [ ] Boş oda, metronomla tempolu nefes (ör. 10/15/20 nefes/dk), serbest nefes, hareket — her biri 2 dk
+- [ ] `python -m pytest -q -m recording` geçti
+
+## 7. Yöntem kararları (literatür + pilot veri)
+- [ ] Statik bileşen giderme: ortalama çıkarma ↔ çember uydurma (Park 2007, Wang 2020)
+- [ ] Pencere uzunluğu: 20 ↔ 30 ↔ 40 sn (Lambrecht 2025)
+- [ ] Hücre birleştirme: ağırlıklı ↔ medyan (Szmola 2025) ↔ tek hücre
+- [ ] Hücre kalite kapısı: mevcut eşikler (kaynaksız) ↔ bant içi/dışı enerji oranı (Pi-ViMo, Zhu)
+- [ ] Hareket sırasında unwrap koruması
+- [ ] Acconeer Breathing referans uygulamasıyla aynı kayıtlarda karşılaştırma (lisans maddesi 2(vii) danışmana soruldu)
+- [ ] `human_intra_ratio`, presence eşikleri ve kalite eşikleri pilot veriden belirlendi
+
+## 8. Veri toplama
+- [ ] Katılımcı sayısı ve protokol kesinleşti
+- [ ] Her oturum: boş oda + senaryolar + H10; `metadata.csv` eksiksiz
+- [ ] Ham veri Google Drive'da, katılımcı kodları dışında kimlik bilgisi yok
+
+## 9. Değerlendirme
+- [ ] Solunum: MAE, RMSE, tekrarlı ölçüm Bland–Altman, kapsama oranı (kabul edilen pencereler)
+- [ ] Sınıflandırma: LOSO, makro F1, confusion matrix, kişi başına sonuçlar
+- [ ] Ablasyon tablosu (7. bölümdeki seçenekler)
+
+## 10. Gerçek zamanlı (Pi)
+- [ ] Canlı pano: kare kaybı < %1, işleme gecikmesi < 50 ms
+- [ ] 30 dk kesintisiz çalışma, hata ve bayrak sayıları kaydedildi
+
+## 11. Rapor
+- [ ] Sonuç raporu, demo videosu, kodun son hâli

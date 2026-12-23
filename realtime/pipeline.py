@@ -1,12 +1,3 @@
-"""Gerçek zamanlı boru hattı (K14): üç katman + kuyruk. Raspberry Pi 5'te çalışır.
-
-    [AcquisitionThread]  source → Frame → queue.Queue(maxsize=200)        (L3: radar hiç beklemez)
-    [ProcessingThread ]  queue → Engine.step → SharedState + oturum logu  (L4)
-    [Dash sunucusu    ]  SharedState → tarayıcı (laptop/telefon)           (L5, dashboard.py)
-
-Kuyruk dolarsa (işleme yetişemiyorsa) en eski kare atılır ve `dropped` sayacı artar;
-bu sayı panoda gösterilir (gerçek zamanlılık ölçütü: kare kaybı < %1).
-"""
 from __future__ import annotations
 
 import csv
@@ -22,11 +13,11 @@ import numpy as np
 from config import DEFAULT, AppSettings
 from processing.engine import Engine
 
+QUEUE_POLL_S = 0.5
+
 
 @dataclass
 class SharedState:
-    """İşleme iş parçacığının yazdığı, panonun okuduğu son durum (kilit ile korunur)."""
-
     lock: threading.Lock = field(default_factory=threading.Lock)
     t: float = 0.0
     state: str = "NO_PRESENCE"
@@ -34,16 +25,23 @@ class SharedState:
     intra: float = 0.0
     inter: float = 0.0
     bpm: float | None = None
-    bpm_history: deque = field(default_factory=lambda: deque(maxlen=360))       # (t, bpm)
-    score_history: deque = field(default_factory=lambda: deque(maxlen=1200))    # (t, intra, inter)
+    bpm_history: deque = field(default_factory=lambda: deque(maxlen=360))
+    score_history: deque = field(default_factory=lambda: deque(maxlen=1200))
     displacement: np.ndarray = field(default_factory=lambda: np.zeros(0))
     segment_m: str = "-"
     frames: int = 0
     dropped: int = 0
     delayed: int = 0
     saturated: int = 0
-    latency_ms: float = 0.0          # kare kuyruğa girdiği andan işlenmesine kadar
+    latency_ms: float = 0.0
     running: bool = True
+    error: str | None = None
+
+    def fail(self, stage: str, error: Exception) -> None:
+        message = f"{stage}: {type(error).__name__}: {error}"
+        print(f"HATA: {message}")
+        with self.lock:
+            self.error = message
 
     def snapshot(self) -> dict:
         with self.lock:
@@ -54,28 +52,50 @@ class AcquisitionThread(threading.Thread):
     def __init__(self, source, q: queue.Queue, shared: SharedState):
         super().__init__(daemon=True, name="acquisition")
         self.source, self.q, self.shared = source, q, shared
-        # Canlı radar beklemez (kuyruk doluysa en eski kare atılır). Dosya/simülatör gerçek zamandan
-        # hızlı okunuyorsa kare atılmaz, kuyruk boşalana kadar beklenir.
         self.drop_when_full = getattr(source, "realtime", True)
 
     def run(self):
         try:
-            for frame in self.source:
-                if not self.shared.running:
-                    break
-                frame.extra["t_enq"] = time.monotonic()
-                if not self.drop_when_full:
-                    self.q.put(frame)
-                    continue
-                try:
-                    self.q.put_nowait(frame)
-                except queue.Full:
-                    self.q.get_nowait()
-                    self.q.put_nowait(frame)
-                    with self.shared.lock:
-                        self.shared.dropped += 1
+            self._pump()
+        except Exception as error:
+            if self.shared.running:
+                self.shared.fail("Radar okuma hatası", error)
         finally:
-            self.q.put(None)
+            self._put_waiting(None)
+
+    def _pump(self):
+        for frame in self.source:
+            if not self.shared.running:
+                break
+            frame.extra["t_enq"] = time.monotonic()
+            if self.drop_when_full:
+                self._put_dropping_oldest(frame)
+            else:
+                self._put_waiting(frame)
+
+    def _put_waiting(self, item):
+        while self.shared.running:
+            try:
+                self.q.put(item, timeout=QUEUE_POLL_S)
+                return
+            except queue.Full:
+                continue
+
+    def _put_dropping_oldest(self, frame):
+        while True:
+            try:
+                self.q.put_nowait(frame)
+                return
+            except queue.Full:
+                self._drop_oldest()
+
+    def _drop_oldest(self):
+        try:
+            self.q.get_nowait()
+        except queue.Empty:
+            return
+        with self.shared.lock:
+            self.shared.dropped += 1
 
 
 class ProcessingThread(threading.Thread):
@@ -86,43 +106,58 @@ class ProcessingThread(threading.Thread):
         self.dist = settings.radar.distances_m
 
     def run(self):
-        writer = None
-        if self.log_path:
-            self.log_path.parent.mkdir(parents=True, exist_ok=True)
-            fh = self.log_path.open("w", newline="")
-            writer = csv.writer(fh)
+        try:
+            if self.log_path is None:
+                self._consume(None)
+            else:
+                self._consume_with_log()
+        except Exception as error:
+            self.shared.fail("İşleme hatası", error)
+        finally:
+            self.shared.running = False
+
+    def _consume_with_log(self):
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.log_path.open("w", newline="") as log_file:
+            writer = csv.writer(log_file)
             writer.writerow(["t", "state", "label", "intra", "inter", "bpm", "segment_m", "latency_ms"])
-        while True:
-            frame = self.q.get()
+            self._consume(writer)
+
+    def _consume(self, writer):
+        while self.shared.running:
+            try:
+                frame = self.q.get(timeout=QUEUE_POLL_S)
+            except queue.Empty:
+                continue
             if frame is None:
-                break
-            o = self.engine.step(frame)
-            lat = (time.monotonic() - frame.extra.get("t_enq", time.monotonic())) * 1e3
-            sh = self.shared
-            with sh.lock:
-                sh.t, sh.state, sh.intra, sh.inter = o.t, o.state.value, o.intra, o.inter
-                sh.frames += 1
-                sh.delayed += o.flags["delayed"]
-                sh.saturated += o.flags["saturated"]
-                sh.latency_ms = 0.9 * sh.latency_ms + 0.1 * lat
-                sh.score_history.append((o.t, o.intra, o.inter))
-                if o.label:
-                    sh.label = o.label
-                if o.segment is not None:
-                    sh.segment_m = f"{self.dist[o.segment[0]]:.2f}–{self.dist[o.segment[-1]]:.2f} m"
-                if o.state.value != "ESTIMATE_BREATHING":
-                    sh.bpm = None
-                if o.breathing is not None:
-                    sh.bpm = o.breathing.bpm
-                    sh.displacement = o.breathing.displacement_mm
-                    sh.bpm_history.append((o.t, o.breathing.bpm))
-            if writer and (o.label or o.breathing):
-                writer.writerow([f"{o.t:.2f}", o.state.value, o.label or "", f"{o.intra:.3f}", f"{o.inter:.3f}",
-                                 "" if not (o.breathing and o.breathing.bpm) else f"{o.breathing.bpm:.2f}",
-                                 sh.segment_m, f"{lat:.1f}"])
-        self.shared.running = False
-        if writer:
-            fh.close()
+                return
+            self._process(frame, writer)
+
+    def _process(self, frame, writer):
+        o = self.engine.step(frame)
+        lat = (time.monotonic() - frame.extra.get("t_enq", time.monotonic())) * 1e3
+        sh = self.shared
+        with sh.lock:
+            sh.t, sh.state, sh.intra, sh.inter = o.t, o.state.value, o.intra, o.inter
+            sh.frames += 1
+            sh.delayed += o.flags["delayed"]
+            sh.saturated += o.flags["saturated"]
+            sh.latency_ms = 0.9 * sh.latency_ms + 0.1 * lat
+            sh.score_history.append((o.t, o.intra, o.inter))
+            if o.label:
+                sh.label = o.label
+            if o.segment is not None:
+                sh.segment_m = f"{self.dist[o.segment[0]]:.2f}–{self.dist[o.segment[-1]]:.2f} m"
+            if o.state.value != "ESTIMATE_BREATHING":
+                sh.bpm = None
+            if o.breathing is not None:
+                sh.bpm = o.breathing.bpm
+                sh.displacement = o.breathing.displacement_mm
+                sh.bpm_history.append((o.t, o.breathing.bpm))
+        if writer and (o.label or o.breathing):
+            writer.writerow([f"{o.t:.2f}", o.state.value, o.label or "", f"{o.intra:.3f}", f"{o.inter:.3f}",
+                             "" if not (o.breathing and o.breathing.bpm) else f"{o.breathing.bpm:.2f}",
+                             sh.segment_m, f"{lat:.1f}"])
 
 
 def start(source, classifier, settings: AppSettings = DEFAULT, log_path: Path | None = None):

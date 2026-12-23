@@ -1,16 +1,3 @@
-"""Etiketli kayıt aracı (K7): H5 dosyası + data/metadata.csv + data/markers.csv.
-
-Kayıt sırasında:
-  - İlk 5 sn geri sayım: kişi yerine oturur, sonra göğsüne 3 kez hafifçe vurur (K16 senkron izi).
-  - Enter'a her basış bir zaman işareti düşer (ör. hareket başladı / bitti). İsteğe bağlı not yazılabilir.
-
-Örnek:
-    python -m radar.recorder --subject s01 --scenario still --distance 0.8 --ref-method polar_h10
-    python -m radar.recorder --subject none --scenario empty --distance 0.8 --seconds 60
-    python -m radar.recorder --mock ...      # radar olmadan deneme
-
-Polar H10 telefonda (Polar Sensor Logger) kayda ALINMIŞ olmalı; dosya adını --polar-file ile not et.
-"""
 from __future__ import annotations
 
 import argparse
@@ -47,8 +34,6 @@ def _append(path: Path, fields: list, row: dict) -> None:
 
 
 class MarkerListener:
-    """Ayrı iş parçacığında Enter bekler; her satır = bir zaman işareti."""
-
     def __init__(self):
         self.t0: float | None = None
         self.marks: list[tuple[float, str]] = []
@@ -66,15 +51,29 @@ class MarkerListener:
                 t = time.monotonic() - self.t0
                 self.marks.append((round(t, 2), line.strip()))
                 print(f"  ✔ işaret @ {t:.1f} sn {line.strip()}")
-        except (OSError, ValueError):   # stdin yoksa (ör. arka planda çalıştırma) işaret alınmaz
+        except (OSError, ValueError):
             pass
 
     def stop(self):
         self._stop.set()
 
 
+def _discard_pending_input() -> None:
+    if not sys.stdin.isatty():
+        return
+    try:
+        import termios
+    except ImportError:
+        import msvcrt
+
+        while msvcrt.kbhit():
+            msvcrt.getwch()
+    else:
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+
+
 def record(subject: str, scenario: str, distance: float, seconds: float, port: str = "/dev/ttyUSB0",
-           mock: bool = False, posture: str = "oturuyor", ref_method: str = "", ref_bpm: float | None = None,
+           posture: str = "oturuyor", ref_method: str = "", ref_bpm: float | None = None,
            polar_file: str = "", notes: str = "", countdown_s: int = 5,
            settings: RadarSettings = DEFAULT.radar) -> Path:
     from acconeer.exptool import a121
@@ -88,7 +87,7 @@ def record(subject: str, scenario: str, distance: float, seconds: float, port: s
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     out = RAW_DIR / f"{subject}_{scenario}_{distance:.1f}m_{stamp}.h5"
 
-    client = a121.Client.open(mock=True) if mock else a121.Client.open(serial_port=port)
+    client = a121.Client.open(serial_port=port)
     client.setup_session(settings.to_sensor_config())
 
     for k in range(countdown_s, 0, -1):
@@ -104,39 +103,40 @@ def record(subject: str, scenario: str, distance: float, seconds: float, port: s
     start_unix = time.time()
     try:
         with a121.H5Recorder(str(out), client):
-            client.start_session()
-            marks.start(time.monotonic())
-            for i in range(n_frames):
-                r = client.get_next()
-                temps.append(r.temperature)
-                flags["saturated"] += bool(r.data_saturated)
-                flags["delayed"] += bool(r.frame_delayed)
-                flags["calib"] += bool(r.calibration_needed)
-                done = i + 1
-                if done % int(settings.frame_rate_hz * 10) == 0:
-                    print(f"  {done / settings.frame_rate_hz:.0f} sn  bayraklar={flags}")
-            client.stop_session()
+            try:
+                client.start_session()
+                _discard_pending_input()
+                marks.start(time.monotonic())
+                for i in range(n_frames):
+                    r = client.get_next()
+                    temps.append(r.temperature)
+                    flags["saturated"] += bool(r.data_saturated)
+                    flags["delayed"] += bool(r.frame_delayed)
+                    flags["calib"] += bool(r.calibration_needed)
+                    done = i + 1
+                    if done % int(settings.frame_rate_hz * 10) == 0:
+                        print(f"  {done / settings.frame_rate_hz:.0f} sn  bayraklar={flags}")
+            finally:
+                if client.session_is_started:
+                    client.stop_session()
     except KeyboardInterrupt:
         print("Durduruldu; kaydedilen kısım saklanıyor.")
-        try:
-            client.stop_session()
-        except Exception:  # noqa: BLE001
-            pass
     finally:
         marks.stop()
+        if done:
+            _append(META_CSV, META_FIELDS, {
+                "file": out.name, "start_unix": round(start_unix, 3), "subject": subject, "scenario": scenario,
+                "distance_m": distance, "posture": posture, "ref_method": ref_method,
+                "ref_bpm": "" if ref_bpm is None else ref_bpm, "polar_file": polar_file,
+                "sweeps_per_frame": settings.sweeps_per_frame, "frame_rate_hz": settings.frame_rate_hz,
+                "seconds": round(done / settings.frame_rate_hz, 1), "frames": done,
+                "saturated": flags["saturated"], "delayed": flags["delayed"], "calib_needed": flags["calib"],
+                "temp_start_c": temps[0], "temp_end_c": temps[-1], "notes": notes,
+            })
+            for t, note in marks.marks:
+                _append(MARK_CSV, MARK_FIELDS, {"file": out.name, "t_s": t, "note": note})
         client.close()
 
-    _append(META_CSV, META_FIELDS, {
-        "file": out.name, "start_unix": round(start_unix, 3), "subject": subject, "scenario": scenario,
-        "distance_m": distance, "posture": posture, "ref_method": ref_method,
-        "ref_bpm": "" if ref_bpm is None else ref_bpm, "polar_file": polar_file,
-        "sweeps_per_frame": settings.sweeps_per_frame, "frame_rate_hz": settings.frame_rate_hz,
-        "seconds": round(done / settings.frame_rate_hz, 1), "frames": done,
-        "saturated": flags["saturated"], "delayed": flags["delayed"], "calib_needed": flags["calib"],
-        "temp_start_c": temps[0] if temps else "", "temp_end_c": temps[-1] if temps else "", "notes": notes,
-    })
-    for t, note in marks.marks:
-        _append(MARK_CSV, MARK_FIELDS, {"file": out.name, "t_s": t, "note": note})
     print(f"Bitti: {done} kare, {len(marks.marks)} işaret, bayraklar={flags}")
     if any(flags.values()):
         print("UYARI: bayraklı kareler var; kaydı kontrol et, gerekirse tekrarla.")
@@ -144,22 +144,21 @@ def record(subject: str, scenario: str, distance: float, seconds: float, port: s
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="XE125 ile etiketli kayıt alır (H5 + data/metadata.csv + data/markers.csv).")
     p.add_argument("--subject", required=True, help="katılımcı kodu (s01…) ya da boş oda için 'none'")
     p.add_argument("--scenario", required=True, choices=LABELS)
     p.add_argument("--distance", type=float, required=True, help="radar–göğüs mesafesi (m)")
     p.add_argument("--seconds", type=float, default=120)
     p.add_argument("--port", default="/dev/ttyUSB0")
-    p.add_argument("--mock", action="store_true")
     p.add_argument("--posture", default="oturuyor")
     p.add_argument("--ref-method", default="polar_h10", help="polar_h10 | metronom | yok")
     p.add_argument("--ref-bpm", type=float, default=None, help="metronom kullanıldıysa hedef nefes/dk")
     p.add_argument("--polar-file", default="", help="telefondaki Polar Sensor Logger dosya adı")
-    p.add_argument("--sweeps", type=int, default=DEFAULT.radar.sweeps_per_frame, help="K4 testi: 16 veya 8")
+    p.add_argument("--sweeps", type=int, default=DEFAULT.radar.sweeps_per_frame, help="kare başına sweep sayısı (16 veya 8)")
     p.add_argument("--notes", default="")
     a = p.parse_args()
     settings = RadarSettings(sweeps_per_frame=a.sweeps)
-    record(a.subject, a.scenario, a.distance, a.seconds, a.port, a.mock, a.posture, a.ref_method,
+    record(a.subject, a.scenario, a.distance, a.seconds, a.port, a.posture, a.ref_method,
            a.ref_bpm, a.polar_file, a.notes, settings=settings)
     return 0
 

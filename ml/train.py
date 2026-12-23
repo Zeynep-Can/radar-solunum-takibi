@@ -1,13 +1,3 @@
-"""Model eğitimi ve kişi dışarıda bırakılarak test (K12) — laptopta çalışır.
-
-    python -m ml.train --features data/features.csv --out models/classifier.joblib
-
-Karşılaştırılanlar: Eşik (baseline), Random Forest, SVM (RBF), k-NN.
-Değerlendirme: Leave-One-Subject-Out → her kişi bir kez test, diğerleri eğitim.
-Metrikler: accuracy, macro F1, sınıf bazlı precision/recall, confusion matrix.
-Kaydedilen model: tüm veriyle yeniden eğitilmiş seçili model + özellik adları + etiketler
-→ Pi'ye scp ile kopyalanır (realtime/app.py --model ile yüklenir).
-"""
 from __future__ import annotations
 
 import argparse
@@ -58,7 +48,7 @@ def loso(df: pd.DataFrame) -> dict:
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Sınıflandırıcıları kişi dışarıda bırakma (LOSO) ile eğitip karşılaştırır.")
     p.add_argument("--features", default="data/features.csv")
     p.add_argument("--out", default="models/classifier.joblib")
     p.add_argument("--model", default=None, help="kaydedilecek model (varsayılan: en yüksek macro F1)")
@@ -79,7 +69,6 @@ def main():
 
 
 def load_classifier(path: str):
-    """realtime için: özellik vektörü → etiket fonksiyonu."""
     bundle = joblib.load(path)
     if bundle["features"] != FEATURE_NAMES:
         raise ValueError("Modelin özellik listesi koddakiyle aynı değil; modeli yeniden eğit.")

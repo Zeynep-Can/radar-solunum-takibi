@@ -1,14 +1,3 @@
-"""Baseline yöntemler (K12).
-
-1. ThresholdClassifier — Acconeer tipi eşik yöntemi: intra skoru eşiği geçerse 'moving',
-   inter skoru geçerse 'still', ikisi de geçmezse 'empty'. Eşikler elle ayarlanır (Acconeer
-   kılavuzundaki varsayılanlar: intra 1.3, inter 1.0). ML'in katkısını göstermek için karşılaştırma noktası.
-
-2. Kural tabanlı solunum hızı yöntemleri — Lambrecht vd. (2025, arXiv 2504.03772) çalışmasındaki
-   yöntem adlarıyla (en yüksek tepe / birikimli en yüksek tepe / birikimli ağırlıklı ortalama).
-   NOT: Buradaki tanımlar yöntem adlarından çıkarılmış yorumlardır. Makaledeki tanımlarla
-   karşılaştırılıp doğrulanmalı (Sude).
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -46,14 +35,14 @@ def _cell_spectra(mean_sweeps, fs, cells, s=DEFAULT.breathing):
 
 
 def rate_highest_peak(mean_sweeps, fs, cells, s=DEFAULT.breathing) -> float:
-    """En güçlü tepeye sahip tek hücrenin tepe frekansı."""
-    best = max(((br.peak_in_band(f, p, s.band_hz), ) for f, p in _cell_spectra(mean_sweeps, fs, cells, s)),
-               key=lambda r: r[0][3])
-    return best[0][0] * 60
+    specs = _cell_spectra(mean_sweeps, fs, cells, s)
+    f = specs[0][0]
+    in_band = (f >= s.band_hz[0]) & (f <= s.band_hz[1])
+    _, strongest = max(specs, key=lambda spectrum: spectrum[1][in_band].max())
+    return br.peak_in_band(f, strongest, s.band_hz)[0] * 60
 
 
 def rate_accumulated_peak(mean_sweeps, fs, cells, s=DEFAULT.breathing) -> float:
-    """Hücre spektrumları toplanır, toplam spektrumun tepesi."""
     specs = _cell_spectra(mean_sweeps, fs, cells, s)
     f = specs[0][0]
     total = np.sum([p for _, p in specs], axis=0)
@@ -61,7 +50,6 @@ def rate_accumulated_peak(mean_sweeps, fs, cells, s=DEFAULT.breathing) -> float:
 
 
 def rate_accumulated_weighted_mean(mean_sweeps, fs, cells, s=DEFAULT.breathing) -> float:
-    """Toplam spektrumun solunum bandındaki güç-ağırlıklı ortalama frekansı."""
     specs = _cell_spectra(mean_sweeps, fs, cells, s)
     f = specs[0][0]
     total = np.sum([p for _, p in specs], axis=0)

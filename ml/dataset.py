@@ -1,14 +1,3 @@
-"""Veri seti oluşturma (laptop, offline). Kayıtları motorla AYNI özellik koduyla pencereler.
-
-Etiket kuralı (K7):
-  - Kaydın ana etiketi metadata.csv'deki `scenario`
-  - markers.csv'deki işaretler çiftler halinde [başla, bitir] = 'moving' aralığı (still kayıtlarında)
-  - Aralık sınırına denk gelen pencereler atılır (belirsiz)
-  - İlk `skip_s` saniye atılır (geri sayım sonrası 3 vuruş + filtrelerin oturması)
-
-Çıktı: DataFrame — FEATURE_NAMES + label, subject, file, t_end
-    python -m ml.dataset --out data/features.parquet
-"""
 from __future__ import annotations
 
 import argparse
@@ -27,15 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def moving_intervals(markers: pd.DataFrame, file: str) -> list[tuple[float, float]]:
     t = sorted(markers.loc[markers.file == file, "t_s"].tolist())
-    return [(t[i], t[i + 1]) for i in range(0, len(t) - 1, 2)]
+    if len(t) % 2:
+        raise ValueError(f"{file}: markers.csv'de tek sayıda işaret var ({len(t)}); işaretler başla/bitir çifti olmalı.")
+    return [(t[i], t[i + 1]) for i in range(0, len(t), 2)]
 
 
 def frames_to_windows(frames, fs: float, base_label: str, moving: list, skip_s: float = 8.0,
                       settings=DEFAULT):
-    """Kare dizisi → [(özellik, etiket, t_end)]. Canlıdaki motorla aynı adım ve pencere."""
-    r, c = settings.radar, settings.classifier
-    S, D = frames[0].iq.shape
-    pres = PresenceDetector(D, S, fs, settings.presence)
+    c = settings.classifier
+    sweeps, points = frames[0].iq.shape
+    pres = PresenceDetector(points, sweeps, fs, settings.presence)
     ms, ia, ie, out = [], [], [], []
     n_win = int(c.window_s * fs)
     next_t = c.window_s
@@ -51,7 +41,7 @@ def frames_to_windows(frames, fs: float, base_label: str, moving: list, skip_s: 
                 continue
             overlap = [max(0, min(t1, b) - max(t0, a)) for a, b in moving]
             if any(0 < o < c.window_s for o in overlap):
-                continue                      # sınırda → at
+                continue
             label = "moving" if any(o >= c.window_s for o in overlap) else base_label
             f = window_features(np.array(ms[-n_win:]), np.array(ia[-n_win:]), np.array(ie[-n_win:]),
                                 fs, settings.breathing, c)
@@ -72,7 +62,7 @@ def build(meta_csv: Path, markers_csv: Path, raw_dir: Path) -> pd.DataFrame:
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Kayıtlardan pencere özellikleri çıkarıp eğitim tablosu üretir.")
     p.add_argument("--meta", default=ROOT / "data/metadata.csv", type=Path)
     p.add_argument("--markers", default=ROOT / "data/markers.csv", type=Path)
     p.add_argument("--raw", default=ROOT / "data/raw", type=Path)

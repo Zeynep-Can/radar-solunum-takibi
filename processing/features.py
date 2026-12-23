@@ -1,12 +1,3 @@
-"""Özellik çıkarımı (L4f girdisi). AYNI fonksiyon hem canlıda (realtime) hem eğitimde (ml/dataset)
-kullanılır → eğitim/çalışma farkı oluşmaz.
-
-Girdi (son `window_s` saniye):
-  mean_sweeps : (N, D) karmaşık
-  intra, inter: (N,) çıktı skorları (presence.py)
-  intra_depth_max, inter_depth_max : (N,) derinlik bazlı max'lar
-Çıktı: sabit sıralı özellik vektörü (FEATURE_NAMES)
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -17,10 +8,10 @@ from config import DEFAULT, BreathingSettings, ClassifierSettings
 FEATURE_NAMES = [
     "intra_mean", "intra_max", "intra_std",
     "inter_mean", "inter_max", "inter_std",
-    "amp_var_max",            # hücre genliklerinin zaman varyansının max'ı (normalize)
-    "disp_std_mm",            # en hareketli hücrede yer değiştirme std
-    "breath_band_ratio",      # 0.1–0.6 Hz gücü / toplam
-    "move_band_ratio",        # 1–5 Hz gücü / toplam
+    "amp_var_max",
+    "disp_std_mm",
+    "breath_band_ratio",
+    "move_band_ratio",
     "spectral_entropy",
     "peak_to_noise",
 ]

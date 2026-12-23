@@ -1,16 +1,3 @@
-"""Göğüs segmenti seçimi (L4d) — K8, ilk aşama.
-
-1. DETERMINE_DISTANCE durumunda `determine_duration_s` boyunca varlık mesafesi alçak geçiren
-   filtreden geçirilir; süre sonunda filtre çıkışı = kişinin mesafesi (Acconeer yaklaşımı).
-2. İnsan dışı hareketlere karşı (vantilatör, perde):
-   - human_only: aday hücrede son `human_lookback_s` içinde intra skoru diğer hücrelere göre yükselmiş
-     olmalı (insan hem hızlı hem yavaş skorda iz bırakır, vantilatör çoğunlukla yalnız yavaş skorda).
-     Oran eşiği (human_intra_ratio) gerçek veriyle ayarlanacak.
-   - Boş oda kaydı varsa mesafeye özel eşik: inter_d > factor × boş_oda_inter_d.
-3. Çıktı: merkez hücrenin etrafında `num_cells` hücrelik segment (sınırlar içinde).
-
-İkinci aşama (spektral kalite kontrolü) breathing.py içinde, her 10 sn'lik hesapta yapılır.
-"""
 from __future__ import annotations
 
 from collections import deque
@@ -34,6 +21,7 @@ class SegmentSelector:
         self.filtered: float | None = None
         self.elapsed = 0.0
         self.segment: np.ndarray | None = None
+        self.intra_hist.clear()
 
     def _candidate(self, p: PresenceResult) -> int:
         inter = p.inter_depth.copy()
@@ -48,7 +36,6 @@ class SegmentSelector:
         return int(inter.argmax())
 
     def update(self, p: PresenceResult) -> np.ndarray | None:
-        """Her karede çağrılır. Segment hazır olunca (D_seg,) indeks dizisi döner, yoksa None."""
         self.intra_hist.append(p.intra_depth)
         if not p.detected:
             return None
