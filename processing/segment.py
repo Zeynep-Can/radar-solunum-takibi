@@ -8,6 +8,12 @@ from config import DEFAULT, SegmentSettings
 from processing.presence import PresenceResult, alpha_from_tau
 
 
+def segment_around(center: int, num_cells: int, stride: int, num_points: int) -> np.ndarray:
+    offsets = (np.arange(num_cells) - num_cells // 2) * stride
+    cells = center + offsets
+    return cells[(cells >= 0) & (cells < num_points)]
+
+
 class SegmentSelector:
     def __init__(self, num_points: int, frame_rate: float, settings: SegmentSettings = DEFAULT.segment,
                  empty_inter_baseline: np.ndarray | None = None):
@@ -45,9 +51,6 @@ class SegmentSelector:
         self.filtered = idx if self.filtered is None else self.a * self.filtered + (1 - self.a) * idx
         self.elapsed += 1.0 / self.fs
         if self.elapsed >= self.s.determine_duration_s:
-            c = int(round(self.filtered))
-            h = self.s.num_cells // 2
-            lo, hi = max(0, c - h), min(self.D, c + h + 1)
-            self.segment = np.arange(lo, hi)
+            self.segment = segment_around(int(round(self.filtered)), self.s.num_cells, self.s.cell_stride, self.D)
             return self.segment
         return None

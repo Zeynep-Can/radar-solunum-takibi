@@ -3,7 +3,8 @@
 ## Çalışma kuralları
 - Kullanıcıyla Türkçe konuş.
 - Mimari ve yöntem kararlarını kullanıcıya sormadan verme. Seçenekleri sun, onay al.
-- Simülasyon, mock, sahte veya sentetik veri yok. Kod ve testler yalnızca gerçek XE125 kartı veya `data/` altındaki gerçek kayıtlarla çalışır.
+- Simülasyon, mock, sahte veya sentetik veri yok. Sistem yalnızca gerçek XE125 kartından veya `data/` altındaki gerçek kayıtlardan gelen veriyle çalışır.
+- Birim testleri formül doğrulaması için küçük, elle yazılmış girdiler kullanabilir. Bu testler gerçek veri testlerinin yerine geçmez.
 - `.py` dosyalarında yorum ve docstring yok. Kod; isimler, küçük fonksiyonlar ve testlerle kendini açıklar. CLI yardım metinleri ve kullanıcıya gösterilen mesajlar Türkçe.
 - Doğrulanmamış bilgi yazma. Her iddia bir ölçüme, teste ya da açılıp okunmuş bir kaynağa dayanır. Doğrulanmamış değerler aşağıdaki "Doğrulanmamış değerler" tablosunda durur.
 - Bilimsel yöntem değişikliği önce `CHECKLIST.md` adımı olarak tartışılır, sonra koda girer.
@@ -29,7 +30,7 @@ Referans: Polar H10 ivme verisi, telefonda Polar Sensor Logger ile kaydedilir. R
 | `reference/` | Polar ivme verisi, vuruşla senkron |
 | `ml/` | `baselines`, `dataset`, `train` (LOSO), `evaluate_breathing` |
 | `realtime/` | İş parçacıkları + kuyruk, Dash panosu, `app` |
-| `tests/` | `test_config` (her zaman), `test_hardware` (`-m hardware`, port gerekir), `test_recordings` (`-m recording`, kayıt gerekir) |
+| `tests/` | `test_config`, `test_units` (her zaman), `test_hardware` (`-m hardware`, port gerekir), `test_recordings` (`-m recording`, kayıt gerekir) |
 
 ## Verilen kararlar
 | Konu | Karar |
@@ -38,6 +39,11 @@ Referans: Polar H10 ivme verisi, telefonda Polar Sensor Logger ile kaydedilir. R
 | İşlem yeri | Kayıt Pi'de, analiz ve eğitim laptopta, model Pi'ye taşınır |
 | Senaryo | Masada oturan kişi, 0.5–1.0 m |
 | Etiket | Kayıt senaryosu + Enter işaretleri (çiftler halinde hareket aralığı) |
+| Katılımcı kodu | `s01`, `s02` … Boş oda kaydı oturumun katılımcı koduyla alınır, LOSO'da o kişinin grubuna girer |
+| Raporlanan çıktı | Yalnızca nefes hızı. Yer değiştirme genliği (mm) raporlanmaz, panoda birimsiz gösterilir |
+| Yöntem seçimi | Adım 7'deki bütün seçenekler pilot veride karşılaştırılır (ablasyon). Seçim veriyle yapılır |
+| Hücre aralığı | Kayıt 1 cm adımla alınır. Algoritmada `cell_stride` ile 1 / 3 / 6 cm denenir |
+| Test verisi | Gerçek kayıt fixture'ları Google Drive'da, repoda manifest (dosya adı + hash) |
 | Göğüs hücresi | Kendi intra/inter skorlarımız → segment → spektral kalite kontrolü |
 | Birleştirme | Komşu hücreler, solunum bandı gücüyle ağırlıklı, yer değiştirme üzerinde |
 | Pencere | 20 sn pencere, 10 sn güncelleme (Acconeer referans uygulamasıyla aynı) |
@@ -56,10 +62,11 @@ Referans: Polar H10 ivme verisi, telefonda Polar Sensor Logger ile kaydedilir. R
 | `hwaas = 16`, 20 Hz'e sığması | `RadarSettings` | Donanım testiyle ölçülecek |
 | `human_intra_ratio = 1.05` | `SegmentSettings` | Simülasyonla seçildi. Gerçek veriyle yeniden belirlenecek |
 | `min_peak_to_noise = 2.0`, `max_second_peak_ratio = 0.3` | `BreathingSettings` | Literatürde kaynağı bulunamadı |
-| Sınıflandırma penceresi 6 sn / güncelleme 1 sn | `ClassifierSettings` | Kullanıcı onayı bekliyor |
+| Sınıflandırma penceresi 6 sn / güncelleme 1 sn | `ClassifierSettings` | Pilot veride 3 / 6 / 10 sn karşılaştırılarak seçilecek |
+| `cell_stride = 1` | `SegmentSettings` | Pilot veride 1 / 3 / 6 karşılaştırılarak seçilecek |
 | Presence eşikleri 1.3 / 1.0 | `PresenceSettings` | Acconeer varsayılanı, bu düzenekte ayarlanmadı |
 | Polar Sensor Logger sütunları ve zaman biçimi | `reference/polar.py` | İlk gerçek dosyayla doğrulanacak |
-| Referans kapsama eşiği %90 | `ml/evaluate_breathing.py` | Kullanıcı onayı bekliyor |
+| Referans kapsama eşiği %90 | `ml/evaluate_breathing.py` | Geçici. H10 verisi gelene kadar bu eşikle performans değerlendirmesi yapılmaz |
 | Göğüs yer değiştirmesi (mm) genliği | `processing/breathing.py` | Küçük harekette fiziksel değil (ortalama çıkarma). Yalnızca hız raporlanır |
 
 ## Komutlar

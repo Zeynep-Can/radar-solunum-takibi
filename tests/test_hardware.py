@@ -48,7 +48,7 @@ def test_record_then_replay(radar_port, tmp_path, monkeypatch):
     monkeypatch.setattr(recorder, "RAW_DIR", tmp_path / "raw")
     monkeypatch.setattr(recorder, "META_CSV", tmp_path / "metadata.csv")
     monkeypatch.setattr(recorder, "MARK_CSV", tmp_path / "markers.csv")
-    path = recorder.record("test", "still", 0.8, 5, port=radar_port, countdown_s=0)
+    path = recorder.record("s00", "still", 0.8, 5, port=radar_port, countdown_s=0)
     metadata = pd.read_csv(tmp_path / "metadata.csv")
     assert len(metadata) == 1
     assert metadata.iloc[0].file == path.name

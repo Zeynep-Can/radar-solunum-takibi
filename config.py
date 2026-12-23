@@ -69,6 +69,7 @@ class SegmentSettings:
     determine_duration_s: float = 6.0
     distance_lp_time_const: float = 1.0
     num_cells: int = 3
+    cell_stride: int = 1
     human_only: bool = True
     human_intra_ratio: float = 1.05
     human_lookback_s: float = 10.0

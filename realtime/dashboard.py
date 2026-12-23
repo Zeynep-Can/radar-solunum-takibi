@@ -44,7 +44,7 @@ def build_app(shared, settings: AppSettings = DEFAULT) -> Dash:
         fs = settings.radar.frame_rate_hz
         d = np.asarray(s["displacement"])
         f1 = go.Figure(go.Scatter(x=np.arange(len(d)) / fs, y=d, mode="lines"))
-        f1.update_layout(title="Göğüs hareketi (son pencere, mm)", margin=dict(t=40, b=30, l=40, r=10))
+        f1.update_layout(title="Göğüs hareketi (son pencere, birimsiz)", margin=dict(t=40, b=30, l=40, r=10))
         bh = s["bpm_history"]
         f2 = go.Figure(go.Scatter(x=[a for a, _ in bh], y=[b for _, b in bh], mode="lines+markers"))
         f2.update_layout(title="Nefes/dk geçmişi", margin=dict(t=40, b=30, l=40, r=10))

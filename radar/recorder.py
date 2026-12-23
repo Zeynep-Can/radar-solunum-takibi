@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 import threading
 import time
@@ -11,6 +12,7 @@ from pathlib import Path
 from config import DEFAULT, LABELS, RadarSettings
 
 ROOT = Path(__file__).resolve().parents[1]
+SUBJECT_CODE = re.compile(r"s\d{2,}")
 RAW_DIR = ROOT / "data" / "raw"
 META_CSV = ROOT / "data" / "metadata.csv"
 MARK_CSV = ROOT / "data" / "markers.csv"
@@ -80,6 +82,8 @@ def record(subject: str, scenario: str, distance: float, seconds: float, port: s
 
     if scenario not in LABELS:
         raise ValueError(f"senaryo {LABELS} içinden olmalı")
+    if not SUBJECT_CODE.fullmatch(subject):
+        raise ValueError("katılımcı kodu s01, s02 … biçiminde olmalı; boş oda kaydı oturumun katılımcı koduyla alınır")
     usage = settings.link_usage()
     print(f"Seri port kullanımı ≈ %{usage * 100:.0f} ({settings.link_bitrate() / 1e6:.2f} Mbit/s)")
 
@@ -145,7 +149,7 @@ def record(subject: str, scenario: str, distance: float, seconds: float, port: s
 
 def main() -> int:
     p = argparse.ArgumentParser(description="XE125 ile etiketli kayıt alır (H5 + data/metadata.csv + data/markers.csv).")
-    p.add_argument("--subject", required=True, help="katılımcı kodu (s01…) ya da boş oda için 'none'")
+    p.add_argument("--subject", required=True, help="katılımcı kodu (s01…); boş oda kaydında da o oturumun katılımcı kodu")
     p.add_argument("--scenario", required=True, choices=LABELS)
     p.add_argument("--distance", type=float, required=True, help="radar–göğüs mesafesi (m)")
     p.add_argument("--seconds", type=float, default=120)

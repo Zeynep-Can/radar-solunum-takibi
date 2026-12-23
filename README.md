@@ -28,7 +28,7 @@ Kayıt testleri `data/metadata.csv` ve `data/raw/` dosyaları varsa çalışır.
 
 ```bash
 python -m radar.check_connection --port COM3 --compare
-python -m radar.recorder --port COM3 --subject none --scenario empty --distance 0.8 --seconds 60
+python -m radar.recorder --port COM3 --subject s01 --scenario empty --distance 0.8 --seconds 60
 python -m radar.recorder --port COM3 --subject s01 --scenario still --distance 0.8 --polar-file <dosya>
 python -m ml.dataset
 python -m ml.train

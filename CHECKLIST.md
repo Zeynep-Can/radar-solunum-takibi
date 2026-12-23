@@ -3,8 +3,9 @@
 Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, ölçüm veya okunmuş kaynak.
 
 ## 0. Ortam
-- [x] Laptopta Python 3.12 + venv + `pip install -r requirements.txt` — `pytest`: 3 geçti, 7 atlandı
-- [ ] Pi 5'te işletim sistemi, SSH, Python, venv — doğrulama: Pi'de `python -m pytest -q`
+- [x] Laptopta Python 3.12 + venv + `pip install -r requirements.txt` — `pytest`: 14 geçti, 7 atlandı (kart ve kayıt yok)
+- [x] Pi 5: işletim sistemi kurulu, SSH erişimi var, resmi 27 W adaptör var (kullanıcı beyanı, 23 Ara)
+- [ ] Pi 5'te repo + venv — doğrulama: Pi'de `python -m pytest -q`
 - [ ] Laptop ↔ Pi ağ erişimi (SSH, :8050) — doğrulama: laptop tarayıcısından pano
 
 ## 1. Kartı ayağa kaldırma
@@ -36,6 +37,7 @@ Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, �
 
 ## 6. Pilot kayıtlar (ekip)
 - [ ] Boş oda, metronomla tempolu nefes (ör. 10/15/20 nefes/dk), serbest nefes, hareket — her biri 2 dk
+- [ ] Fixture seti Drive'a yüklendi, repoya manifest (dosya adı + SHA-256) eklendi, testler hash'i doğruluyor
 - [ ] `python -m pytest -q -m recording` geçti
 
 ## 7. Yöntem kararları (literatür + pilot veri)
@@ -44,6 +46,8 @@ Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, �
 - [ ] Hücre birleştirme: ağırlıklı ↔ medyan (Szmola 2025) ↔ tek hücre
 - [ ] Hücre kalite kapısı: mevcut eşikler (kaynaksız) ↔ bant içi/dışı enerji oranı (Pi-ViMo, Zhu)
 - [ ] Hareket sırasında unwrap koruması
+- [ ] Hücre aralığı: `cell_stride` 1 ↔ 3 ↔ 6 (1 cm kayıt üzerinde)
+- [ ] Sınıflandırma penceresi: 3 ↔ 6 ↔ 10 sn (makro F1 ve gecikme)
 - [ ] Acconeer Breathing referans uygulamasıyla aynı kayıtlarda karşılaştırma (lisans maddesi 2(vii) danışmana soruldu)
 - [ ] `human_intra_ratio`, presence eşikleri ve kalite eşikleri pilot veriden belirlendi
 
