@@ -16,7 +16,8 @@ Her madde bir doğrulama çıktısıyla işaretlenir: test, komut çıktısı, �
 - [x] Laptop portu: COM8 (CP2105 Enhanced), COM6 Standard
 - [ ] Pi portu belirlendi (/dev/ttyUSBx)
 - [x] Exploration Tool GUI'de Sparse IQ akışı görüldü — 34 968 kare, 36.6 Hz (varsayılan ayar), ekran görüntüsü (23 Ara)
-- [ ] `python -m pytest -q -m hardware --radar-port <port>` geçti (laptop + Pi)
+- [x] `python -m pytest -q -m hardware --radar-port COM8` laptopta geçti: 4/4, 59.7 sn (23 Ara). Ayarlar: 120 nokta, 16 sweep, HWAAS 16, 20 Hz; 30 sn'de delayed = 0, saturated = 0
+- [ ] Aynı testler Pi'de geçti
 
 ## 2. Sensör ayarlarını dondurma
 - [ ] `check_connection --compare` (16 / 8 sweep): delayed = 0, kare hızı ±%5 — sonuç tablosu
